@@ -12,7 +12,8 @@
 <meta name="apple-mobile-web-app-title" content="Agenda">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..700&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
-/* Agenda v2.11: «👨‍👩‍👧 Compartir con Vero» en «Antes de guardar» y en la ficha de la tarea: la planilla v2.4 la
+/* Agenda v2.11.1: «Compartir con Vero» más abajo y centrado, con ❤️ (también en la marca «❤️ compartida»).
+   Agenda v2.11: «👨‍👩‍👧 Compartir con Vero» en «Antes de guardar» y en la ficha de la tarea: la planilla v2.4 la
    manda al calendario «Vero y Adri» en lugar de «Agenda». Si el texto dice «con Vero» o «compartir con Vero»,
    el tilde ya viene marcado. Las compartidas llevan la marca «👨‍👩‍👧 compartida». Solo aparece si la planilla
    avisa compartirOk (Agenda y familia prendidos); con una planilla vieja, nada cambia.
@@ -458,7 +459,7 @@ dialog h3{color:var(--accent)}
 .pf .opc button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-family:var(--display);font-weight:600;font-size:.86rem;cursor:pointer;color:var(--ink)}
 .pf .opc button[aria-pressed="true"]{background:linear-gradient(135deg,var(--accent-3),var(--accent));color:var(--accent-ink);border-color:transparent}
 .pf .opc input{border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:5px 8px}
-.compartir{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:600;font-size:.9rem;cursor:pointer;color:#6E62A0}
+.compartir{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;font-family:var(--display);font-weight:600;font-size:.9rem;cursor:pointer;color:#6E62A0}
 .compartir input{width:20px;height:20px;accent-color:#8A7FB5;margin:0}
 .etq.comp{color:#6E62A0;font-weight:600}
 .pf.falta{border-color:var(--late);box-shadow:0 0 0 3px var(--late-bg)}
@@ -932,7 +933,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
       <label class="campo"><span>Hora</span><input id="eHora" type="time"></label>
     </div>
     <label class="campo"><span>Notas</span><textarea id="eNotas" rows="3"></textarea></label>
-    <label class="compartir" id="eCompBox" hidden><input type="checkbox" id="eCompartir"> 👨‍👩‍👧 Compartir con Vero</label>
+    <label class="compartir" id="eCompBox" hidden><input type="checkbox" id="eCompartir"> ❤️ Compartir con Vero</label>
     <div class="acciones">
       <span class="fila"><button class="btn peligro" type="button" id="eBorrar">Eliminar</button>
       <button class="btn sec" type="button" id="ePedido" hidden>→ Pasar a pedido</button></span>
@@ -1313,7 +1314,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
           var lc = el("label", "compartir"), cb = el("input"); cb.type = "checkbox"; cb.checked = !!t.compartir;
           cb.setAttribute("aria-label", "Compartir con Vero: " + t.titulo);
           cb.addEventListener("change", function(){ t.compartir = cb.checked; });
-          lc.appendChild(cb); lc.appendChild(document.createTextNode(" 👨‍👩‍👧 Compartir con Vero"));
+          lc.appendChild(cb); lc.appendChild(document.createTextNode(" ❤️ Compartir con Vero"));
           box.appendChild(lc);
         } else delete t.compartir;
         L.appendChild(box);
@@ -1548,7 +1549,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
     }
     if(t.prioridad === "alta" && !t.hecha) meta.appendChild(el("span", "alta", "Prioridad alta"));
     if(String(t.id).indexOf("mail-") === 0) meta.appendChild(el("span", "etq", "desde mail"));
-    if(t.compartir && compartirOk) meta.appendChild(el("span", "etq comp", "👨‍👩‍👧 compartida"));
+    if(t.compartir && compartirOk) meta.appendChild(el("span", "etq comp", "❤️ compartida"));
     c.appendChild(meta);
     if(t.notas && !t.hecha) c.appendChild(el("span", "notas", t.notas.length > 180 ? t.notas.slice(0,177) + "…" : t.notas));
     c.addEventListener("click", function(){ abrir(t); });
@@ -1756,7 +1757,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
     meta.appendChild(el("span", "area " + t.area, AREAS[t.area] || t.area));
     if(t.prioridad === "alta") meta.appendChild(el("span", "alta", "Prioridad alta"));
     if(String(t.id).indexOf("mail-") === 0) meta.appendChild(el("span", "etq", "desde mail"));
-    if(t.compartir && compartirOk) meta.appendChild(el("span", "etq comp", "👨‍👩‍👧 compartida"));
+    if(t.compartir && compartirOk) meta.appendChild(el("span", "etq comp", "❤️ compartida"));
     if(t._ped){ meta.appendChild(el("span", "etq ped", t._ped.numero)); meta.appendChild(el("span", "", nombreEtapa(t._ped.etapa))); }
     c.appendChild(meta);
     if(t.notas) c.appendChild(el("span", "notas", t.notas));
