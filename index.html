@@ -12,7 +12,11 @@
 <meta name="apple-mobile-web-app-title" content="Agenda">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..700&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
-/* Agenda v2.10: en la Cronología se ven los eventos del calendario «Vero y Adri» (solo para mirar: sin tilde,
+/* Agenda v2.11: «👨‍👩‍👧 Compartir con Vero» en «Antes de guardar» y en la ficha de la tarea: la planilla v2.4 la
+   manda al calendario «Vero y Adri» en lugar de «Agenda». Si el texto dice «con Vero» o «compartir con Vero»,
+   el tilde ya viene marcado. Las compartidas llevan la marca «👨‍👩‍👧 compartida». Solo aparece si la planilla
+   avisa compartirOk (Agenda y familia prendidos); con una planilla vieja, nada cambia.
+   Agenda v2.10: en la Cronología se ven los eventos del calendario «Vero y Adri» (solo para mirar: sin tilde,
    sin botones, no cuentan en los contadores), de hoy a 90 días, con «Todas» o «Personal». Botón 👨‍👩‍👧 por
    dispositivo para ocultarlos. Solo si la planilla v2.3 los manda (prepararFamilia); con una planilla vieja, nada cambia.
    Agenda v2.9.1: las alertas de sabelotodo se ven solo en su pestaña (la Cronología queda libre para las tareas).
@@ -454,6 +458,9 @@ dialog h3{color:var(--accent)}
 .pf .opc button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-family:var(--display);font-weight:600;font-size:.86rem;cursor:pointer;color:var(--ink)}
 .pf .opc button[aria-pressed="true"]{background:linear-gradient(135deg,var(--accent-3),var(--accent));color:var(--accent-ink);border-color:transparent}
 .pf .opc input{border:1px solid var(--line);border-radius:9px;background:var(--surface);padding:5px 8px}
+.compartir{display:flex;align-items:center;gap:8px;font-family:var(--display);font-weight:600;font-size:.9rem;cursor:pointer;color:#6E62A0}
+.compartir input{width:20px;height:20px;accent-color:#8A7FB5;margin:0}
+.etq.comp{color:#6E62A0;font-weight:600}
 .pf.falta{border-color:var(--late);box-shadow:0 0 0 3px var(--late-bg)}
 #pfLista{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}
 /* v2.5: al cargar se elige fecha, rubro y prioridad */
@@ -925,6 +932,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
       <label class="campo"><span>Hora</span><input id="eHora" type="time"></label>
     </div>
     <label class="campo"><span>Notas</span><textarea id="eNotas" rows="3"></textarea></label>
+    <label class="compartir" id="eCompBox" hidden><input type="checkbox" id="eCompartir"> 👨‍👩‍👧 Compartir con Vero</label>
     <div class="acciones">
       <span class="fila"><button class="btn peligro" type="button" id="eBorrar">Eliminar</button>
       <button class="btn sec" type="button" id="ePedido" hidden>→ Pasar a pedido</button></span>
@@ -1173,11 +1181,19 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
       : /\b(sabelotodo|taller|cliente|presupuesto|factura)\b/.test(n) ? "laboral" : "sindical";
     var notas = lineas.length > 1 || lineas[0].length > 140 ? texto.trim() : "";
     if(quien) notas = ("Pedido por " + quien + (notas ? "\n" + notas : "")).trim();
-    return limpiar({
+    // «compartir con Vero» (o «con Vero»): el tilde de compartir viene marcado; la frase «compartir con Vero» sale del título.
+    var conVero = /\b(compartir(lo|la)? )?con vero\b/.test(n);
+    if(/\bcompartir(lo|la)? con vero\b/.test(n)){
+      titulo = titulo.replace(/[\s,;.\-–]*\bcompartir(lo|la)? con vero\b[\s,;.]*/i, " ").replace(/\s+/g, " ").trim() || titulo;
+      titulo = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+    }
+    var r = limpiar({
       titulo: titulo, area: area,
       prioridad: /cuando puedas|sin apuro|no es urgente|no hay apuro/.test(n) ? "baja" : /urgente|importante|sin falta|vence hoy|cuanto antes|lo antes posible/.test(n) ? "alta" : "media",
       vence: vence, hora: hora, notas: notas
     });
+    if(conVero) r.compartir = true;
+    return r;
   }
   // Mensajes copiados de WhatsApp: "[13/10/26 09:15] Nombre: texto" o "[09:15, 13/10/2026] Nombre: texto"
   var RX_WA1 = /^\[(\d{1,2})\/(\d{1,2})\/(\d{2,4})[,\s]+(\d{1,2}):(\d{2})[^\]]*\]\s*([^:]{1,60}):\s?(.*)$/;
@@ -1292,6 +1308,14 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
         // Prioridad
         grupoOpc(box, "Prioridad", [["Alta","alta","p-alta"], ["Media","media"], ["Baja","baja"]],
           t.prioridad, function(v){ t.prioridad = v; });
+        // Compartir con Vero (solo si la planilla lo permite)
+        if(compartirOk){
+          var lc = el("label", "compartir"), cb = el("input"); cb.type = "checkbox"; cb.checked = !!t.compartir;
+          cb.setAttribute("aria-label", "Compartir con Vero: " + t.titulo);
+          cb.addEventListener("change", function(){ t.compartir = cb.checked; });
+          lc.appendChild(cb); lc.appendChild(document.createTextNode(" 👨‍👩‍👧 Compartir con Vero"));
+          box.appendChild(lc);
+        } else delete t.compartir;
         L.appendChild(box);
       });
       if(dlgF.showModal) dlgF.showModal(); else dlgF.setAttribute("open", "");
@@ -1524,6 +1548,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
     }
     if(t.prioridad === "alta" && !t.hecha) meta.appendChild(el("span", "alta", "Prioridad alta"));
     if(String(t.id).indexOf("mail-") === 0) meta.appendChild(el("span", "etq", "desde mail"));
+    if(t.compartir && compartirOk) meta.appendChild(el("span", "etq comp", "👨‍👩‍👧 compartida"));
     c.appendChild(meta);
     if(t.notas && !t.hecha) c.appendChild(el("span", "notas", t.notas.length > 180 ? t.notas.slice(0,177) + "…" : t.notas));
     c.addEventListener("click", function(){ abrir(t); });
@@ -1731,6 +1756,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
     meta.appendChild(el("span", "area " + t.area, AREAS[t.area] || t.area));
     if(t.prioridad === "alta") meta.appendChild(el("span", "alta", "Prioridad alta"));
     if(String(t.id).indexOf("mail-") === 0) meta.appendChild(el("span", "etq", "desde mail"));
+    if(t.compartir && compartirOk) meta.appendChild(el("span", "etq comp", "👨‍👩‍👧 compartida"));
     if(t._ped){ meta.appendChild(el("span", "etq ped", t._ped.numero)); meta.appendChild(el("span", "", nombreEtapa(t._ped.etapa))); }
     c.appendChild(meta);
     if(t.notas) c.appendChild(el("span", "notas", t.notas));
@@ -1754,7 +1780,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
     return d;
   }
   /* ---------- Eventos de «Vero y Adri» (solo para mirar) ---------- */
-  var familia = [], famOk = false, verFamilia = true;
+  var familia = [], famOk = false, verFamilia = true, compartirOk = false;
   try { verFamilia = localStorage.getItem("verFamilia") !== "no"; } catch(e){}
   function pintarFam(){
     var b = $("famOjo"); if(!b) return;
@@ -1935,6 +1961,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
     editId = t.id; borrarArmado = false; $("eBorrar").textContent = "Eliminar";
     $("eTitulo").value = t.titulo; $("eArea").value = t.area; $("ePrio").value = t.prioridad;
     $("eVence").value = t.vence || ""; $("eHora").value = t.hora || ""; $("eNotas").value = t.notas || "";
+    $("eCompBox").hidden = !compartirOk; $("eCompartir").checked = !!t.compartir;
     if(dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
   }
   function cerrar(){ if(dlg.close) dlg.close(); else dlg.removeAttribute("open"); editId = null; }
@@ -1942,8 +1969,11 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
   $("frm").addEventListener("submit", function(e){
     e.preventDefault(); if(!editId) return;
     var id = editId;
-    col.doc(id).update(limpiar({titulo:$("eTitulo").value, area:$("eArea").value, prioridad:$("ePrio").value,
-      vence:$("eVence").value, hora:$("eHora").value, notas:$("eNotas").value}))
+    var campos = limpiar({titulo:$("eTitulo").value, area:$("eArea").value, prioridad:$("ePrio").value,
+      vence:$("eVence").value, hora:$("eHora").value, notas:$("eNotas").value});
+    var orig = tareas.filter(function(x){ return x.id === id; })[0];
+    if(compartirOk && orig && !!orig.compartir !== $("eCompartir").checked) campos.compartir = $("eCompartir").checked;
+    col.doc(id).update(campos)
       .then(cerrar, function(){ estado("No se pudo guardar el cambio.", true); cerrar(); });
   });
   $("eBorrar").addEventListener("click", function(){
@@ -1975,7 +2005,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
 
   // Copia local para ver las tareas al instante (y sin señal).
   function guardarCopia(){ try { localStorage.setItem("agendaCopia", JSON.stringify({t: tareas, p: pedidos, m: movs, c: clientes, k: catalogo, s: sabelotodoOk,
-    fo: famOk, f: verFamilia ? familia : [], en: Date.now()})); } catch(e){} }
+    fo: famOk, f: verFamilia ? familia : [], co: compartirOk, en: Date.now()})); } catch(e){} }
   try {
     var copia = JSON.parse(localStorage.getItem("agendaCopia") || "null");
     if(copia && Array.isArray(copia.t)){ tareas = copia.t; cargado = true; }
@@ -2023,6 +2053,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
       tareas = (j.tareas || []).map(function(t){ t.hecha = t.hecha === true; return t; });
       sabelotodoOk = Array.isArray(j.pedidos);
       famOk = Array.isArray(j.familia); familia = famOk ? j.familia : []; pintarFam();
+      compartirOk = j.compartirOk === true;
       if(sabelotodoOk){ pedidos = j.pedidos; movs = j.movimientos || []; clientes = j.clientes || []; catalogo = j.catalogo || []; pintarClientes(); }
       marcarNuevas(); cargado = true; ultimaVez = Date.now(); guardarCopia();
       $("bienvenida").hidden = true;
@@ -3308,6 +3339,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
     var copiaP = JSON.parse(localStorage.getItem("agendaCopia") || "null");
     if(copiaP && copiaP.s){ pedidos = copiaP.p || []; movs = copiaP.m || []; clientes = copiaP.c || []; catalogo = copiaP.k || []; sabelotodoOk = true; }
     if(copiaP && copiaP.fo){ famOk = true; familia = copiaP.f || []; }
+    if(copiaP && copiaP.co) compartirOk = true;
   } catch(e){}
   pintarOjos(); pintarClientes(); pintarFam();
   render();
