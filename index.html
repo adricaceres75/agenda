@@ -12,7 +12,10 @@
 <meta name="apple-mobile-web-app-title" content="Agenda">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300..700&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
-/* Agenda v2.9.1: las alertas de sabelotodo se ven solo en su pestaña (la Cronología queda libre para las tareas).
+/* Agenda v2.10: en la Cronología se ven los eventos del calendario «Vero y Adri» (solo para mirar: sin tilde,
+   sin botones, no cuentan en los contadores), de hoy a 90 días, con «Todas» o «Personal». Botón 👨‍👩‍👧 por
+   dispositivo para ocultarlos. Solo si la planilla v2.3 los manda (prepararFamilia); con una planilla vieja, nada cambia.
+   Agenda v2.9.1: las alertas de sabelotodo se ven solo en su pestaña (la Cronología queda libre para las tareas).
    Agenda v2.9: interfaz nueva. Fuente Lexend (más legible en el celular), sin textos de ayuda en las cajas salvo
    «Tarea para agendar» y «Buscar», la pestaña «Pedidos» se llama «sabelotodo», y diseño con auroras de fondo,
    vidrio esmerilado, encabezado que fluye, brillo en botones y entrada suave de tarjetas. La planilla no cambia.
@@ -422,6 +425,15 @@ dialog h3{color:var(--accent)}
 .card.late{background:linear-gradient(170deg,var(--late-bg) 0%,var(--surface) 130%);border-color:var(--late);border-top-color:var(--late)}
 .card.today{background:linear-gradient(170deg,var(--today-bg) 0%,var(--surface) 130%)}
 .card.nodate{border-style:dashed;border-top-style:solid}
+/* Eventos de «Vero y Adri»: tarjeta finita, gris lila, solo para mirar */
+.card.fam{border-top-color:#8A7FB5;background:linear-gradient(170deg,rgba(138,127,181,.14) 0%,var(--surface) 120%);padding:8px 12px;box-shadow:none}
+.card.fam:hover{transform:none;box-shadow:none}
+.card.fam .ico{font-size:1.15rem;line-height:1.2}
+.card.fam .cuando{color:#6E62A0}
+.card.fam .titulo{font-size:.95rem}
+.card.fam .etq{color:#6E62A0}
+:root[data-theme="dark"] .card.fam .cuando,:root[data-theme="dark"] .card.fam .etq{color:#B9AEE6}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .card.fam .cuando,:root:not([data-theme="light"]) .card.fam .etq{color:#B9AEE6} }
 .card .cuerpo{gap:4px}
 .card .cuando{font-family:var(--mono);font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent)}
 .card.late .cuando{color:var(--late)} .card.today .cuando{color:var(--today)} .card.nodate .cuando{color:var(--late)}
@@ -862,6 +874,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
       <button type="button" data-corte="semana" aria-pressed="true">Por semana</button>
       <button type="button" data-corte="mes" aria-pressed="false">Por mes</button>
     </div>
+    <button type="button" class="ojo" id="famOjo" hidden></button>
     <div class="vistaTxt" id="vistaTxt" hidden></div>
   </div>
 
@@ -1637,7 +1650,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
       }
       lista.appendChild(v);
     }
-    if(modo === "crono" && cargado && vis.length) renderCrono(lista, vis);
+    if(modo === "crono" && cargado && (vis.length || famItems(h).length)) renderCrono(lista, vis);
     if(modo === "columnas" || modo === "lista") G.forEach(function(g){
       var its = vis.filter(g.f); if(!its.length) return;
       var sec = el("section", "grupo " + g.c);
@@ -1671,6 +1684,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
   function pintarModo(){
     Object.keys(BOTON_MODO).forEach(function(k){ $(BOTON_MODO[k]).setAttribute("aria-pressed", modo === k ? "true" : "false"); });
     $("cortes").hidden = modo !== "crono";
+    $("famOjo").hidden = modo !== "crono" || !famOk;
     Array.prototype.forEach.call($("cortes").children, function(b){ b.setAttribute("aria-pressed", b.dataset.corte === corte ? "true" : "false"); });
   }
   function ponerModo(m){ modo = m; pintarModo(); render(); }
@@ -1739,13 +1753,64 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
     d.appendChild(r);
     return d;
   }
+  /* ---------- Eventos de «Vero y Adri» (solo para mirar) ---------- */
+  var familia = [], famOk = false, verFamilia = true;
+  try { verFamilia = localStorage.getItem("verFamilia") !== "no"; } catch(e){}
+  function pintarFam(){
+    var b = $("famOjo"); if(!b) return;
+    b.textContent = verFamilia ? "👨‍👩‍👧 Ocultar familia" : "👨‍👩‍👧 Ver familia";
+    b.setAttribute("aria-pressed", verFamilia ? "true" : "false");
+    b.hidden = modo !== "crono" || !famOk;
+  }
+  $("famOjo").addEventListener("click", function(){
+    verFamilia = !verFamilia;
+    try { localStorage.setItem("verFamilia", verFamilia ? "si" : "no"); } catch(e){}
+    guardarCopia(); pintarFam(); render();
+  });
+  // Los eventos familiares como "tarjetas" de la Cronología: los que empezaron antes siguen en Hoy.
+  function famItems(h){
+    if(!famOk || !verFamilia) return [];
+    if(filtro && filtro !== "personal") return [];
+    if(vista && vista !== "today" && vista !== "week") return [];
+    var sem = masDias(7);
+    return familia.map(function(f, i){
+      var empezo = f.fecha < h;
+      return {_fam: true, id: "fam:" + i, titulo: f.titulo, vence: empezo ? h : f.fecha, hora: empezo ? "" : (f.hora || ""),
+        horaFin: f.horaFin || "", hasta: f.hasta || f.fecha, desde: f.fecha, area: "personal"};
+    }).filter(function(f){
+      if((f.hasta || f.vence) < h || f.vence > masDias(90)) return false;
+      if(busca && sinAcentos(f.titulo).indexOf(busca) < 0) return false;
+      if(vista === "today") return f.vence === h;
+      if(vista === "week") return f.vence > h && f.vence <= sem;
+      return true;
+    });
+  }
+  function tarjetaFam(f, h){
+    var d = el("div", "card fam");
+    d.appendChild(el("span", "ico", "👨‍👩‍👧"));
+    var c = el("div", "cuerpo");
+    var fe = fechaDe(f.vence);
+    var cuando = (f.vence === h ? "Hoy" : f.vence === masDias(1) ? "Mañana" : DIAS_CORTOS[fe.getDay()]) + " " + ddmm(fe);
+    if(f.hora) cuando += " · " + f.hora + (f.horaFin && f.hasta === f.desde ? "–" + f.horaFin : "");
+    else cuando += " · todo el día";
+    if(f.hasta && f.hasta > f.vence) cuando += " · hasta " + ddmm(fechaDe(f.hasta));
+    c.appendChild(el("span", "cuando", cuando));
+    c.appendChild(el("span", "titulo", f.titulo));
+    var meta = el("span", "meta"); meta.appendChild(el("span", "etq", "Vero y Adri · solo para ver"));
+    c.appendChild(meta);
+    d.appendChild(c);
+    return d;
+  }
   function renderCrono(lista, vis){
     var h = hoy(), g = el("div", "crono");
+    var fam = famItems(h);
     var atr = vis.filter(function(t){ return t.vence && t.vence < h; });
     var sinF = vis.filter(function(t){ return !t.vence; });
-    var deHoy = vis.filter(function(t){ return t.vence === h; });
-    var futuras = vis.filter(function(t){ return t.vence > h; });
-    function bloque(sep, its){ if(!its.length) return; g.appendChild(sep); its.forEach(function(t){ g.appendChild(tarjeta(t, h)); }); }
+    var deHoy = vis.filter(function(t){ return t.vence === h; }).concat(fam.filter(function(f){ return f.vence === h; })).sort(orden);
+    var futuras = vis.filter(function(t){ return t.vence > h; }).concat(fam.filter(function(f){ return f.vence > h; })).sort(orden);
+    function nT(its){ return its.filter(function(t){ return !t._fam; }).length; }
+    function nF(its){ var n = its.length - nT(its); return n ? n + " de la familia" : ""; }
+    function bloque(sep, its){ if(!its.length) return; g.appendChild(sep); its.forEach(function(t){ g.appendChild(t._fam ? tarjetaFam(t, h) : tarjeta(t, h)); }); }
 
     if(atr.length){
       var vieja = diasEntre(atr[0].vence, h);
@@ -1753,7 +1818,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
     }
     bloque(separador("nodate", "Falta fecha", "Sin fecha", sinF.length, "ponéles día"), sinF);
     var hd = fechaDe(h);
-    bloque(separador("today", DIAS_CORTOS[hd.getDay()] + " " + ddmm(hd), "Hoy", deHoy.length, ""), deHoy);
+    bloque(separador("today", DIAS_CORTOS[hd.getDay()] + " " + ddmm(hd), "Hoy", nT(deHoy), nF(deHoy)), deHoy);
 
     // Lo que viene, cortado por semana (de lunes a domingo) o por mes.
     var lunHoy = lunesIso(h), lunProx = iso(lunesDe(1)), mesHoy = h.slice(0, 7);
@@ -1773,7 +1838,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
         k = gr.clave === lunHoy ? "Resto de esta semana" : gr.clave === lunProx ? "Semana que viene" : "Semana";
         t = "Del " + ddmm(l) + " al " + ddmm(dom);
       }
-      bloque(separador("", k, t, gr.its.length, ""), gr.its);
+      bloque(separador("", k, t, nT(gr.its), nF(gr.its)), gr.its);
     });
     lista.appendChild(g);
   }
@@ -1909,7 +1974,8 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
   function horaCorta(d){ return d.toLocaleTimeString("es-AR", {hour:"2-digit", minute:"2-digit"}); }
 
   // Copia local para ver las tareas al instante (y sin señal).
-  function guardarCopia(){ try { localStorage.setItem("agendaCopia", JSON.stringify({t: tareas, p: pedidos, m: movs, c: clientes, k: catalogo, s: sabelotodoOk, en: Date.now()})); } catch(e){} }
+  function guardarCopia(){ try { localStorage.setItem("agendaCopia", JSON.stringify({t: tareas, p: pedidos, m: movs, c: clientes, k: catalogo, s: sabelotodoOk,
+    fo: famOk, f: verFamilia ? familia : [], en: Date.now()})); } catch(e){} }
   try {
     var copia = JSON.parse(localStorage.getItem("agendaCopia") || "null");
     if(copia && Array.isArray(copia.t)){ tareas = copia.t; cargado = true; }
@@ -1956,6 +2022,7 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
     api("listar").then(function(j){
       tareas = (j.tareas || []).map(function(t){ t.hecha = t.hecha === true; return t; });
       sabelotodoOk = Array.isArray(j.pedidos);
+      famOk = Array.isArray(j.familia); familia = famOk ? j.familia : []; pintarFam();
       if(sabelotodoOk){ pedidos = j.pedidos; movs = j.movimientos || []; clientes = j.clientes || []; catalogo = j.catalogo || []; pintarClientes(); }
       marcarNuevas(); cargado = true; ultimaVez = Date.now(); guardarCopia();
       $("bienvenida").hidden = true;
@@ -3240,8 +3307,9 @@ html.arranque .crono > :nth-child(n+6){animation-delay:.2s}
   try {
     var copiaP = JSON.parse(localStorage.getItem("agendaCopia") || "null");
     if(copiaP && copiaP.s){ pedidos = copiaP.p || []; movs = copiaP.m || []; clientes = copiaP.c || []; catalogo = copiaP.k || []; sabelotodoOk = true; }
+    if(copiaP && copiaP.fo){ famOk = true; familia = copiaP.f || []; }
   } catch(e){}
-  pintarOjos(); pintarClientes();
+  pintarOjos(); pintarClientes(); pintarFam();
   render();
   refrescar(false);
   // Se actualiza solo cada minuto mientras está a la vista, y al volver a la pestaña.
